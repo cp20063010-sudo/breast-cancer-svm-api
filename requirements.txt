@@ -8,6 +8,6 @@ pandas
 jinja2
 python-multipart
 
-psycopg[binary]==3.2.9
+psycopg[binary]>=3.2.10
 
-PyJWT[crypto]==2.10.1
+PyJWT[crypto]>=2.10.1
