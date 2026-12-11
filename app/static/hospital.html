@@ -1,0 +1,645 @@
+<!doctype html>
+<html lang="vi" data-theme="light">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>MediCare AI — Bệnh Viện Sàng Lọc Ung Thư Vú Trực Tuyến (SVM)</title>
+  <meta name="description" content="Bệnh viện Online MediCare AI — Chẩn đoán hỗ trợ sàng lọc ung thư vú bằng SVM RBF (30 đặc trưng tế bào FNA), lưu hồ sơ ẩn danh và đặt lịch bác sĩ." />
+  <link
+    rel="icon"
+    type="image/svg+xml"
+    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23158086'/%3E%3Cpath d='M13 8h6v5h5v6h-5v5h-6v-5H8v-6h5V8z' fill='%23ffffff'/%3E%3C/svg%3E"
+  />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap"
+    rel="stylesheet"
+  />
+  <script>
+    (function () {
+      try {
+        var t = localStorage.getItem("medicare_theme_v1");
+        if (t === "dark" || t === "light") document.documentElement.setAttribute("data-theme", t);
+      } catch (e) {}
+    })();
+  </script>
+  <link rel="stylesheet" href="/static/style.css?v=2" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js" defer></script>
+  <script src="/static/app.js?v=2" defer></script>
+</head>
+<body data-page="hospital">
+  <!-- Sticky Hospital Header & Spring-Sliding 6-Tab Rail -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="/">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6V3z" />
+          </svg>
+        </span>
+        <span class="brand-text">
+          <span class="brand-title">MediCare AI Oncology Center</span>
+          <span class="brand-sub">Bệnh Viện Sàng Lọc Ung Thư Vú Trực Tuyến · SVM RBF</span>
+        </span>
+      </a>
+
+      <div class="header-actions">
+        <div class="user-chip" id="userChip" title="Tài khoản đang đăng nhập">
+          <span class="user-avatar" id="userAvatar">--</span>
+          <strong id="userDisplayName">Đang tải...</strong>
+          <span class="role-badge" id="userRoleBadge">--</span>
+        </div>
+
+        <a class="btn-ghost btn-hide-sm" id="coreAuthLink" href="https://coreauth-hub.onrender.com" target="_blank" rel="noopener">CoreAuth Hub</a>
+        <a class="btn-ghost btn-hide-sm" href="/docs" target="_blank" rel="noopener">API Docs</a>
+
+        <button type="button" class="btn-icon-only" id="themeToggleBtn" aria-label="Chuyển giao diện Sáng / Tối" title="Chuyển chế độ Sáng / Tối">
+          <svg id="iconSun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="4" />
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+          </svg>
+          <svg id="iconMoon" class="hidden" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+          </svg>
+        </button>
+
+        <button type="button" class="btn-ghost btn-danger" id="logoutBtn">Đăng xuất</button>
+      </div>
+    </div>
+
+    <!-- 6 Smooth Spring-Sliding Clinical Tabs -->
+    <nav class="tab-rail" aria-label="Điều hướng Bệnh viện Online">
+      <div class="tab-rail-inner" id="hospTabRail" role="tablist">
+        <span class="tab-slider" id="hospTabSlider" aria-hidden="true"></span>
+
+        <button type="button" class="tab-btn active" data-tab="lobby" role="tab" aria-selected="true">
+          <span>Sảnh Bệnh Viện</span>
+          <span class="tab-kbd">1</span>
+        </button>
+
+        <button type="button" class="tab-btn" data-tab="diagnosis" role="tab" aria-selected="false">
+          <span>Phòng Chẩn đoán AI (SVM)</span>
+          <span class="tab-kbd">2</span>
+        </button>
+
+        <button type="button" class="tab-btn" data-tab="analytics" role="tab" aria-selected="false">
+          <span>Phân tích Hình thái &amp; Hàng loạt</span>
+          <span class="tab-kbd">3</span>
+        </button>
+
+        <button type="button" class="tab-btn" data-tab="consult" role="tab" aria-selected="false">
+          <span>Đặt lịch Bác sĩ Online</span>
+          <span class="tab-kbd">4</span>
+        </button>
+
+        <button type="button" class="tab-btn" data-tab="records" role="tab" aria-selected="false">
+          <span>Hồ sơ Sàng lọc</span>
+          <span class="tab-kbd">5</span>
+        </button>
+
+        <button type="button" class="tab-btn" data-tab="model" role="tab" aria-selected="false">
+          <span>Mô hình SVM &amp; SSO</span>
+          <span class="tab-kbd">6</span>
+        </button>
+      </div>
+    </nav>
+  </header>
+
+  <main class="container">
+    <!-- ==================================================================
+         TAB 1: SẢNH BỆNH VIỆN & TỔNG QUAN
+         ================================================================== -->
+    <section class="tab-panel active" data-tab-panel="lobby" role="tabpanel">
+      <article class="panel lobby-hero">
+        <div>
+          <span class="eyebrow" id="lobbyDeptTag">Khoa Ung bướu &amp; Chẩn đoán Sàng lọc AI</span>
+          <h1 id="lobbyGreeting">Chào mừng đến với Bệnh Viện Trực Tuyến MediCare AI</h1>
+          <p class="panel-sub" style="max-width:700px">
+            Hỗ trợ sàng lọc tổn thương tuyến vú qua <strong>30 đặc trưng hình thái tế bào FNA</strong> bằng Pipeline <code>StandardScaler + SVM (RBF)</code>,
+            quản lý hồ sơ sàng lọc ẩn danh và kết nối đặt lịch hội chẩn với đội ngũ bác sĩ chuyên khoa.
+          </p>
+        </div>
+        <div class="inline-actions">
+          <button type="button" class="btn-primary" id="jumpDiagBtn">Mở Phòng Chẩn đoán AI &rarr;</button>
+          <button type="button" class="btn-secondary" id="jumpConsultBtn">Đặt lịch Bác sĩ</button>
+        </div>
+      </article>
+
+      <div class="kpi-grid">
+        <article class="panel kpi-card">
+          <span class="kpi-label">Tổng hồ sơ sàng lọc đã lưu</span>
+          <strong class="kpi-num" id="kpiTotalRecords">0</strong>
+          <span class="panel-sub">Lưu ẩn danh theo mã <code>HS-...</code></span>
+        </article>
+        <article class="panel kpi-card">
+          <span class="kpi-label">Ca nguy cơ cao / Cần hội chẩn</span>
+          <strong class="kpi-num" id="kpiHighRisk" style="color:var(--risk-high)">0</strong>
+          <span class="panel-sub">Ưu tiên theo dõi &amp; sinh thiết</span>
+        </article>
+        <article class="panel kpi-card">
+          <span class="kpi-label">Ca lành tính nguy cơ thấp</span>
+          <strong class="kpi-num" id="kpiBenign" style="color:var(--risk-low)">0</strong>
+          <span class="panel-sub">Định kỳ tầm soát hằng năm</span>
+        </article>
+        <article class="panel kpi-card">
+          <span class="kpi-label">Lịch hẹn tư vấn Bác sĩ</span>
+          <strong class="kpi-num" id="kpiAppointments" style="color:var(--accent-primary)">0</strong>
+          <span class="panel-sub">Trạng thái đã xác nhận</span>
+        </article>
+      </div>
+
+      <article class="panel">
+        <div class="panel-header">
+          <div>
+            <h2>Quy trình Chẩn đoán Hỗ trợ AI 4 Bước tại Bệnh viện Online</h2>
+            <p class="panel-sub">Thiết kế theo chuẩn Pipeline huấn luyện &amp; đạo đức AI y tế của Dự án 2</p>
+          </div>
+          <span class="risk-pill risk-low" id="lobbyModelBadge">SVM RBF · Ready</span>
+        </div>
+        <div class="steps-grid">
+          <div class="step-card">
+            <span class="step-num">BƯỚC 01</span>
+            <strong>Nhập 30 chỉ số tế bào FNA</strong>
+            <span class="panel-sub">Tổ chức gọn theo 3 nhóm Mean / Error / Worst hoặc nạp ca mẫu lâm sàng 1 chạm.</span>
+          </div>
+          <div class="step-card">
+            <span class="step-num">BƯỚC 02</span>
+            <strong>Suy luận Pipeline SVM RBF</strong>
+            <span class="panel-sub">Chuẩn hóa StandardScaler đồng bộ và tính xác suất lành tính / ác tính.</span>
+          </div>
+          <div class="step-card">
+            <span class="step-num">BƯỚC 03</span>
+            <strong>Giải thích Z-Score &amp; Ngưỡng nhạy</strong>
+            <span class="panel-sub">Chỉ rõ Top 8 chỉ số bất thường và hỗ trợ hạ ngưỡng để hạn chế bỏ sót ca ác tính.</span>
+          </div>
+          <div class="step-card">
+            <span class="step-num">BƯỚC 04</span>
+            <strong>Lưu Hồ sơ &amp; Hội chẩn Bác sĩ</strong>
+            <span class="panel-sub">In phiếu kết quả PDF và đính kèm mã hồ sơ ẩn danh khi đặt lịch khám trực tuyến.</span>
+          </div>
+        </div>
+      </article>
+
+      <div class="two-col-grid">
+        <article class="panel">
+          <div class="panel-header">
+            <div>
+              <h2>Hồ sơ Sàng lọc gần nhất</h2>
+              <p class="panel-sub">Bấm xem nhanh kết quả hoặc mở toàn bộ sổ hồ sơ</p>
+            </div>
+            <button type="button" class="link-btn" id="lobbySeeRecordsBtn">Xem tất cả &rarr;</button>
+          </div>
+          <div id="lobbyRecentRecords" class="empty-mini">Chưa có ca sàng lọc nào được lưu.</div>
+        </article>
+
+        <article class="panel">
+          <div class="panel-header">
+            <div>
+              <h2>Lịch hẹn Tư vấn sắp tới</h2>
+              <p class="panel-sub">Hội chẩn trực tuyến cùng bác sĩ chuyên khoa Ung bướu</p>
+            </div>
+            <button type="button" class="link-btn" id="lobbySeeApptsBtn">Đặt lịch mới &rarr;</button>
+          </div>
+          <div id="lobbyRecentAppts" class="empty-mini">Chưa có lịch hẹn nào.</div>
+        </article>
+      </div>
+
+      <div class="disclaimer-box">
+        <strong>Cảnh báo phạm vi sử dụng y khoa:</strong> Kết quả phân tích từ mô hình SVM chỉ dùng cho mục đích giáo dục, nghiên cứu và tham khảo kỹ thuật;
+        <strong>không thay thế quyết định điều trị của bác sĩ chuyên khoa</strong>. Hệ thống chỉ lưu mã ca ẩn danh (<code>HS-...</code>).
+      </div>
+    </section>
+
+    <!-- ==================================================================
+         TAB 2: PHÒNG CHẨN ĐOÁN AI (SVM 30 CHỈ SỐ + GAUGE + Z-SCORE + IN PDF)
+         ================================================================== -->
+    <section class="tab-panel" data-tab-panel="diagnosis" role="tabpanel">
+      <div class="diag-layout">
+        <!-- Left: 30 Feature Input Organizer -->
+        <article class="panel">
+          <div class="panel-header">
+            <div>
+              <h2>Nhập 30 Đặc trưng Hình thái Tế bào FNA</h2>
+              <p class="panel-sub" id="presetSummaryText">Chọn nhanh 1 trong 5 ca mẫu lâm sàng Wisconsin hoặc nhập số đo thực tế</p>
+            </div>
+            <button type="button" class="btn-ghost btn-sm" id="toggleJsonPasteBtn">Dán JSON 30 trường</button>
+          </div>
+
+          <div class="preset-strip" id="presetStrip"></div>
+
+          <!-- Optional Collapsible JSON Quick Paste -->
+          <div id="jsonPasteBox" class="field-group hidden" style="margin-bottom:14px">
+            <label for="jsonPasteInput">Dán đối tượng JSON chứa 30 đặc trưng (hoặc <code>{"features": {...}}</code>)</label>
+            <textarea id="jsonPasteInput" rows="5" placeholder='{"mean radius": 12.18, ...}'></textarea>
+            <div class="inline-actions" style="justify-content:flex-end;margin-top:6px">
+              <button type="button" class="btn-secondary btn-sm" id="applyJsonPasteBtn">Nạp vào 30 ô nhập</button>
+            </div>
+          </div>
+
+          <!-- 3 Subtabs to organize 30 features cleanly -->
+          <div class="subtab-bar" id="featSubtabBar" role="tablist">
+            <button type="button" class="subtab-btn active" data-feat-group="mean">10 Chỉ số Trung bình (Mean)</button>
+            <button type="button" class="subtab-btn" data-feat-group="error">10 Sai số chuẩn (Error)</button>
+            <button type="button" class="subtab-btn" data-feat-group="worst">10 Giá trị Cực đại (Worst)</button>
+          </div>
+
+          <div class="features-grid" id="featuresGrid"></div>
+
+          <!-- Clinical Sensitivity Threshold Control (per da2.pdf slide 13 & 35) -->
+          <div class="threshold-box">
+            <div class="field-label-row">
+              <label for="thresholdSlider"><strong>Ngưỡng quyết định nguy cơ ác tính (Clinical Sensitivity Threshold)</strong></label>
+              <code id="thresholdValLabel">0.50 (50%)</code>
+            </div>
+            <input id="thresholdSlider" class="med-range" type="range" min="0.15" max="0.85" step="0.05" value="0.50" />
+            <span class="panel-sub" style="margin:0">
+              Hạ ngưỡng (ví dụ <code>0.35</code>) giúp tăng <strong>Sensitivity (độ nhạy)</strong> để hạn chế tối đa bỏ sót ca ác tính khi tầm soát ban đầu.
+            </span>
+          </div>
+
+          <div class="field-group" style="margin-top:12px">
+            <label for="clinicalNotesInput">Ghi chú chuyên môn (không nhập tên/CCCD bệnh nhân)</label>
+            <input id="clinicalNotesInput" type="text" maxlength="500" placeholder="Ví dụ: Mẫu sinh thiết FNA tuyến vú phải, đề nghị đối chiếu siêu âm..." />
+          </div>
+
+          <div class="inline-actions" style="margin-top:14px;justify-content:space-between">
+            <button type="button" class="btn-primary" id="runScreenBtn">Phân tích SVM ngay &rarr;</button>
+            <div class="inline-actions">
+              <button type="button" class="btn-secondary" id="saveScreenBtn">Lưu vào Hồ sơ</button>
+              <button type="button" class="btn-ghost" id="printReportBtn">In Phiếu Kết Quả (PDF)</button>
+            </div>
+          </div>
+        </article>
+
+        <!-- Right: Live Diagnostic Result, SVG Risk Gauge & Top 8 Anomaly Chart -->
+        <aside class="panel" id="diagnosticReportPanel">
+          <div class="panel-header">
+            <div>
+              <h2>Phiếu Kết Quả Phân Tích SVM</h2>
+              <p class="panel-sub" id="resultMetaSub">Sẵn sàng nhận 30 đặc trưng tế bào</p>
+            </div>
+            <span class="risk-pill risk-low" id="resultBadge">Chờ phân tích</span>
+          </div>
+
+          <!-- Animated Semi-Circular SVG Gauge -->
+          <div class="gauge-wrap">
+            <svg class="gauge-svg" viewBox="0 0 240 135" aria-label="Đồng hồ xác suất nguy cơ ác tính">
+              <path d="M 24 116 A 96 96 0 0 1 216 116" fill="none" stroke="var(--border-hairline)" stroke-width="18" stroke-linecap="round" />
+              <path
+                id="riskGaugeArc"
+                class="gauge-arc-fill"
+                d="M 24 116 A 96 96 0 0 1 216 116"
+                fill="none"
+                stroke="var(--risk-low)"
+                stroke-width="18"
+                stroke-linecap="round"
+                stroke-dasharray="301.6"
+                stroke-dashoffset="301.6"
+              />
+              <text x="120" y="92" text-anchor="middle" class="gauge-pct" id="gaugePctText">--%</text>
+              <text x="120" y="114" text-anchor="middle" class="gauge-sub">Xác suất Ác tính (Malignant)</text>
+            </svg>
+
+            <div class="prob-split-row">
+              <div class="prob-box">
+                <strong id="probMalignantVal" style="color:var(--risk-high)">--%</strong>
+                <span>Ác tính (Class 0)</span>
+              </div>
+              <div class="prob-box">
+                <strong id="probBenignVal" style="color:var(--risk-low)">--%</strong>
+                <span>Lành tính (Class 1)</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="verdict-banner risk-low" id="verdictBanner">
+            Bấm "Phân tích SVM ngay" để xem đánh giá chi tiết từ mô hình
+          </div>
+
+          <ul class="rec-list" id="recList">
+            <li>Chọn một ca mẫu hoặc nhập 30 chỉ số tế bào ở cột bên trái.</li>
+          </ul>
+
+          <div style="margin-top:16px">
+            <div class="field-label-row" style="margin-bottom:8px">
+              <strong style="font-size:0.84rem">Top 8 Chỉ số Hình thái lệch chuẩn (Z-Score vs Lành tính)</strong>
+              <span class="subtle-tag">Giải thích mô hình</span>
+            </div>
+            <div class="chart-box-sm">
+              <canvas id="anomalyBarChart"></canvas>
+            </div>
+          </div>
+
+          <div class="inline-actions no-print" style="margin-top:14px;justify-content:flex-end">
+            <button type="button" class="btn-secondary btn-sm" id="bookFromResultBtn">Đặt lịch Hội chẩn Bác sĩ &rarr;</button>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ==================================================================
+         TAB 3: PHÂN TÍCH HÌNH THÁI CHUYÊN SÂU & SÀNG LỌC HÀNG LOẠT
+         ================================================================== -->
+    <section class="tab-panel" data-tab-panel="analytics" role="tabpanel">
+      <div class="two-col-grid">
+        <article class="panel">
+          <div class="panel-header">
+            <div>
+              <h2>Biểu đồ Radar 6 Chỉ dấu Nhân Tế Bào</h2>
+              <p class="panel-sub">So sánh mẫu hiện tại với chuẩn trung bình Lành tính &amp; Ác tính (Wisconsin)</p>
+            </div>
+            <span class="subtle-tag">6 Biomarkers</span>
+          </div>
+          <div class="chart-box-md">
+            <canvas id="biomarkerRadarChart"></canvas>
+          </div>
+        </article>
+
+        <article class="panel">
+          <div class="panel-header">
+            <div>
+              <h2>Thử nghiệm Độ nhạy Biên quyết định SVM (Live)</h2>
+              <p class="panel-sub">Kéo 4 chỉ số hình thái then chốt và gọi <code>POST /api/hospital/screen</code> trực tiếp</p>
+            </div>
+            <span class="risk-pill risk-low" id="simLiveBadge">--%</span>
+          </div>
+
+          <div class="auth-form">
+            <div class="field-group">
+              <div class="field-label-row">
+                <label for="simWorstRadius">Bán kính Cực đại (<code>worst radius</code>)</label>
+                <code id="simWorstRadiusVal">14.0</code>
+              </div>
+              <input id="simWorstRadius" class="med-range" type="range" min="8" max="32" step="0.4" value="14" />
+            </div>
+
+            <div class="field-group">
+              <div class="field-label-row">
+                <label for="simWorstPerimeter">Chu vi Cực đại (<code>worst perimeter</code>)</label>
+                <code id="simWorstPerimeterVal">90.0</code>
+              </div>
+              <input id="simWorstPerimeter" class="med-range" type="range" min="50" max="220" step="2" value="90" />
+            </div>
+
+            <div class="field-group">
+              <div class="field-label-row">
+                <label for="simWorstConcavePts">Điểm lõm Cực đại (<code>worst concave points</code>)</label>
+                <code id="simWorstConcavePtsVal">0.080</code>
+              </div>
+              <input id="simWorstConcavePts" class="med-range" type="range" min="0.01" max="0.29" step="0.005" value="0.08" />
+            </div>
+
+            <div class="field-group">
+              <div class="field-label-row">
+                <label for="simMeanConcavity">Độ lõm TB (<code>mean concavity</code>)</label>
+                <code id="simMeanConcavityVal">0.060</code>
+              </div>
+              <input id="simMeanConcavity" class="med-range" type="range" min="0.005" max="0.38" step="0.005" value="0.06" />
+            </div>
+
+            <button type="button" class="btn-primary btn-full" id="runSimPredictBtn">Kiểm tra phản hồi SVM thực tế</button>
+            <div class="disclaimer-box" style="background:var(--bg-surface-subtle);border-color:var(--border-hairline)" id="simLiveSummary">
+              Kéo các thanh trượt trên rồi bấm kiểm tra để quan sát độ nhạy xác suất của SVM RBF.
+            </div>
+          </div>
+        </article>
+      </div>
+
+      <!-- Batch Multi-Sample Triage Table -->
+      <article class="panel">
+        <div class="panel-header">
+          <div>
+            <h2>Sàng lọc Hàng loạt &amp; Phân loại Ưu tiên (Batch Triage)</h2>
+            <p class="panel-sub">Chạy đồng loạt 5 ca mẫu lâm sàng qua API <code>/predict</code> thật và tự động xếp hạng ưu tiên từ nguy cơ cao nhất</p>
+          </div>
+          <button type="button" class="btn-primary btn-sm" id="runBatchTriageBtn">Chạy Sàng lọc 5 Ca mẫu ngay</button>
+        </div>
+        <div class="table-scroll">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Tên ca mẫu</th>
+                <th>Phân loại SVM</th>
+                <th>Xác suất Ác tính</th>
+                <th>Xác suất Lành tính</th>
+                <th>Mức ưu tiên</th>
+                <th>Thao tác</th>
+              </tr>
+            </thead>
+            <tbody id="batchTriageTbody">
+              <tr><td colspan="6" style="text-align:center;color:var(--ink-muted)">Bấm "Chạy Sàng lọc 5 Ca mẫu ngay" để xem bảng phân loại ưu tiên trực tiếp từ SVM.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </article>
+    </section>
+
+    <!-- ==================================================================
+         TAB 4: ĐẶT LỊCH TƯ VẤN BÁC SĨ TRỰC TUYẾN
+         ================================================================== -->
+    <section class="tab-panel" data-tab-panel="consult" role="tabpanel">
+      <div class="two-col-grid">
+        <article class="panel">
+          <div class="panel-header">
+            <div>
+              <h2>Đội ngũ Bác sĩ Chuyên khoa Ung bướu</h2>
+              <p class="panel-sub">Chọn bác sĩ bạn muốn đặt lịch hội chẩn trực tuyến</p>
+            </div>
+            <span class="subtle-tag">4 Chuyên gia</span>
+          </div>
+          <div class="doctors-grid" id="doctorsGrid"></div>
+        </article>
+
+        <article class="panel">
+          <div class="panel-header">
+            <div>
+              <h2>Đăng ký Lịch hẹn Tư vấn Trực tuyến</h2>
+              <p class="panel-sub">Đính kèm mã hồ sơ sàng lọc ẩn danh (nếu có) để bác sĩ xem trước</p>
+            </div>
+          </div>
+          <form id="bookingForm" class="auth-form">
+            <div class="field-group">
+              <label for="bookDoctorSelect">Bác sĩ phụ trách</label>
+              <select id="bookDoctorSelect" required></select>
+            </div>
+
+            <div class="field-group">
+              <label for="bookConsultType">Hình thức tư vấn</label>
+              <select id="bookConsultType">
+                <option value="Video Call trực tuyến">Video Call trực tuyến (30 phút)</option>
+                <option value="Đọc kết quả sinh thiết FNA & SVM">Đọc kết quả sinh thiết FNA &amp; SVM</option>
+                <option value="Tư vấn tầm soát định kỳ">Tư vấn tầm soát định kỳ</option>
+              </select>
+            </div>
+
+            <div class="two-col-grid" style="gap:10px">
+              <div class="field-group">
+                <label for="bookDate">Ngày khám</label>
+                <input id="bookDate" type="date" required />
+              </div>
+              <div class="field-group">
+                <label for="bookTime">Khung giờ</label>
+                <select id="bookTime">
+                  <option value="08:30">08:30 – 09:00</option>
+                  <option value="10:00">10:00 – 10:30</option>
+                  <option value="14:00">14:00 – 14:30</option>
+                  <option value="15:30">15:30 – 16:00</option>
+                  <option value="19:00">19:00 – 19:30</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="field-group">
+              <label for="bookCaseCode">Mã hồ sơ sàng lọc đính kèm (tùy chọn)</label>
+              <input id="bookCaseCode" type="text" placeholder="Ví dụ: HS-202612-A1B2" />
+            </div>
+
+            <div class="field-group">
+              <label for="bookNote">Câu hỏi / Nội dung cần bác sĩ giải đáp</label>
+              <textarea id="bookNote" rows="3" placeholder="Mô tả ngắn nhu cầu tư vấn..."></textarea>
+            </div>
+
+            <button type="submit" class="btn-primary btn-full">Xác nhận đặt lịch khám Online &rarr;</button>
+          </form>
+        </article>
+      </div>
+
+      <article class="panel">
+        <div class="panel-header">
+          <div>
+            <h2>Danh sách Lịch hẹn của bạn</h2>
+            <p class="panel-sub">Lưu trực tiếp vào cơ sở dữ liệu Bệnh viện Online</p>
+          </div>
+          <button type="button" class="btn-secondary btn-sm" id="reloadApptsBtn">Làm mới</button>
+        </div>
+        <div class="table-scroll">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Mã lịch</th>
+                <th>Bác sĩ &amp; Chuyên khoa</th>
+                <th>Hình thức</th>
+                <th>Thời gian</th>
+                <th>Mã hồ sơ</th>
+                <th>Trạng thái</th>
+                <th>Thao tác</th>
+              </tr>
+            </thead>
+            <tbody id="appointmentsTbody"></tbody>
+          </table>
+        </div>
+      </article>
+    </section>
+
+    <!-- ==================================================================
+         TAB 5: HỒ SƠ SÀNG LỌC & BÁO CÁO Y KHOA
+         ================================================================== -->
+    <section class="tab-panel" data-tab-panel="records" role="tabpanel">
+      <article class="panel">
+        <div class="panel-header">
+          <div>
+            <h2>Sổ Hồ sơ Sàng lọc Ẩn danh (EHR)</h2>
+            <p class="panel-sub">Bác sĩ xem toàn bộ ca trong khoa; Bệnh nhân xem danh sách hồ sơ cá nhân của mình</p>
+          </div>
+          <div class="inline-actions">
+            <input id="recordSearchInput" type="search" placeholder="Tìm mã HS-... hoặc ghi chú..." style="height:34px;padding:0 10px;border-radius:8px;border:1px solid var(--border-strong);background:var(--bg-surface-subtle);color:var(--ink-primary)" />
+            <select id="recordTierFilter" style="height:34px;padding:0 10px;border-radius:8px;border:1px solid var(--border-strong);background:var(--bg-surface-subtle);color:var(--ink-primary)">
+              <option value="">Tất cả mức nguy cơ</option>
+              <option value="high">Nguy cơ cao</option>
+              <option value="borderline">Vùng xám</option>
+              <option value="low">Lành tính</option>
+            </select>
+            <button type="button" class="btn-secondary btn-sm" id="exportRecordsCsvBtn">Xuất CSV</button>
+          </div>
+        </div>
+
+        <div class="table-scroll">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Mã hồ sơ</th>
+                <th>Thời gian</th>
+                <th>Kết quả SVM</th>
+                <th>Ác tính / Ngưỡng</th>
+                <th>Đánh giá</th>
+                <th>Ghi chú</th>
+                <th>Thao tác</th>
+              </tr>
+            </thead>
+            <tbody id="recordsTbody"></tbody>
+          </table>
+        </div>
+      </article>
+    </section>
+
+    <!-- ==================================================================
+         TAB 6: HỒ SƠ MÔ HÌNH SVM & KẾT NỐI COREAUTH SSO
+         ================================================================== -->
+    <section class="tab-panel" data-tab-panel="model" role="tabpanel">
+      <div class="two-col-grid">
+        <article class="panel">
+          <div class="panel-header">
+            <div>
+              <h2>Hồ sơ Mô hình Học máy (Model Card)</h2>
+              <p class="panel-sub">Đọc trực tiếp từ <code>GET /metadata</code> &amp; <code>GET /health</code></p>
+            </div>
+            <span class="risk-pill risk-low" id="modelStatusPill">Model Loaded</span>
+          </div>
+          <dl class="stat-rows" id="modelMetaList"></dl>
+        </article>
+
+        <article class="panel">
+          <div class="panel-header">
+            <div>
+              <h2>Liên thông Xác thực Tập trung CoreAuth AI Hub (SSO)</h2>
+              <p class="panel-sub">Trạng thái kết nối tài khoản &amp; One-Time Ticket Callback</p>
+            </div>
+            <span class="subtle-tag" id="ssoStatusBadge">--</span>
+          </div>
+          <dl class="stat-rows" id="accountMetaList"></dl>
+          <div class="inline-actions" style="margin-top:14px">
+            <a class="btn-sso" id="modelHubBtn" href="https://coreauth-hub.onrender.com" target="_blank" rel="noopener">Mở Cổng Trung Tâm CoreAuth AI Hub &rarr;</a>
+            <a class="btn-secondary" href="/metadata" target="_blank" rel="noopener">Xem JSON /metadata</a>
+          </div>
+        </article>
+      </div>
+
+      <article class="panel">
+        <div class="panel-header">
+          <div>
+            <h2>Danh sách 30 Đặc trưng Chuẩn hóa (Wisconsin Diagnostic Dataset)</h2>
+            <p class="panel-sub">Thứ tự nghiêm ngặt khớp với <code>artifacts/metadata.json</code> và Pipeline <code>StandardScaler + SVC</code></p>
+          </div>
+          <span class="subtle-tag">30 Features</span>
+        </div>
+        <div class="preset-strip" id="all30FeatureChips"></div>
+      </article>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <span>MediCare AI Oncology Center · Breast Cancer SVM RBF · Educational Demonstration Only</span>
+      <span>Phím tắt chuyển tab: <code>1</code>–<code>6</code> · Endpoint gốc <code>/health</code>, <code>/metadata</code>, <code>/predict</code> được bảo toàn 100%</span>
+    </div>
+  </footer>
+
+  <!-- Record Detail Modal -->
+  <div id="recordModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="recordModalTitle">
+    <div class="modal-backdrop" id="recordModalBackdrop"></div>
+    <div class="modal-dialog panel">
+      <div class="modal-header">
+        <div>
+          <h3 id="recordModalTitle">Chi tiết Hồ sơ Sàng lọc</h3>
+          <p class="panel-sub" id="recordModalSub">--</p>
+        </div>
+        <button type="button" class="modal-close" id="recordModalClose" aria-label="Đóng">&times;</button>
+      </div>
+      <div class="modal-body" id="recordModalBody"></div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+</body>
+</html>

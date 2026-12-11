@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="vi" data-theme="light">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Đăng nhập — MediCare AI · Bệnh Viện Sàng Lọc Ung Thư Vú Trực Tuyến</title>
+  <meta name="description" content="Cổng đăng nhập Bệnh viện Online MediCare AI — Chẩn đoán hỗ trợ sàng lọc ung thư vú bằng SVM RBF (Wisconsin Diagnostic) và liên thông CoreAuth AI Hub SSO." />
+  <link
+    rel="icon"
+    type="image/svg+xml"
+    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23158086'/%3E%3Cpath d='M13 8h6v5h5v6h-5v5h-6v-5H8v-6h5V8z' fill='%23ffffff'/%3E%3C/svg%3E"
+  />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap"
+    rel="stylesheet"
+  />
+  <script>
+    (function () {
+      try {
+        var t = localStorage.getItem("medicare_theme_v1");
+        if (t === "dark" || t === "light") document.documentElement.setAttribute("data-theme", t);
+      } catch (e) {}
+    })();
+  </script>
+  <link rel="stylesheet" href="/static/style.css?v=2" />
+  <script src="/static/app.js?v=2" defer></script>
+</head>
+<body data-page="login">
+  <div class="auth-shell">
+    <header class="auth-topbar">
+      <a class="brand" href="/login">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6V3z" />
+          </svg>
+        </span>
+        <span class="brand-text">
+          <span class="brand-title">MediCare AI Oncology Center</span>
+          <span class="brand-sub">Bệnh Viện Sàng Lọc Ung Thư Vú Trực Tuyến · DA2 SVM</span>
+        </span>
+      </a>
+
+      <div class="header-actions">
+        <span class="status-pill risk-low" id="loginModelHealth">
+          <span class="status-dot"></span>
+          <span>Đang kiểm tra SVM...</span>
+        </span>
+        <a class="btn-ghost btn-hide-sm" href="/docs" target="_blank" rel="noopener">API Docs</a>
+        <button type="button" class="btn-icon-only" id="themeToggleBtn" aria-label="Đổi giao diện Sáng / Tối" title="Chuyển chế độ Sáng / Tối">
+          <svg id="iconSun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="4" />
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+          </svg>
+          <svg id="iconMoon" class="hidden" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <main class="auth-main">
+      <!-- Left Clinical Overview Panel -->
+      <section class="auth-hero">
+        <span class="eyebrow">Bệnh Viện Trực Tuyến · Wisconsin Diagnostic FNA · SVM RBF</span>
+        <h1>Cổng Chẩn Đoán Sàng Lọc &amp; Tư Vấn Ung Thư Vú Trực Tuyến</h1>
+        <p class="hero-lead">
+          Phân tích nhanh <strong>30 chỉ số hình thái nhân tế bào</strong> bằng mô hình <strong>Support Vector Machine (StandardScaler + RBF Kernel)</strong>,
+          điều chỉnh ngưỡng nhạy lâm sàng, lưu hồ sơ ẩn danh, in phiếu kết quả y khoa và đặt lịch tư vấn trực tuyến với bác sĩ chuyên khoa.
+        </p>
+
+        <div class="trust-grid">
+          <div class="trust-card">
+            <span class="trust-val">30 Chỉ số</span>
+            <span class="trust-lbl">Hình thái FNA chuẩn hóa</span>
+          </div>
+          <div class="trust-card">
+            <span class="trust-val">SVM RBF</span>
+            <span class="trust-lbl">Ưu tiên độ nhạy (Recall)</span>
+          </div>
+          <div class="trust-card">
+            <span class="trust-val">Ẩn danh HS</span>
+            <span class="trust-lbl">Bảo vệ dữ liệu y tế</span>
+          </div>
+        </div>
+
+        <div class="disclaimer-box">
+          <strong>Lưu ý an toàn y khoa &amp; mục đích giáo dục:</strong>
+          Hệ thống AI này chỉ phục vụ nghiên cứu, giáo dục và hỗ trợ tham khảo kỹ thuật — <strong>không thay thế bác sĩ chuyên khoa</strong>,
+          xét nghiệm giải phẫu bệnh được thẩm định hay thiết bị y tế lâm sàng. Không nhập CCCD hoặc thông tin định danh nhạy cảm vào biểu mẫu xét nghiệm.
+        </div>
+      </section>
+
+      <!-- Right Interactive Auth Card (Local Hospital + CoreAuth AI Hub SSO) -->
+      <section class="panel auth-card">
+        <div class="mode-tabs" id="authModeTabs" role="tablist">
+          <button type="button" class="mode-tab-btn active" data-auth-mode="login" role="tab" aria-selected="true">Đăng nhập</button>
+          <button type="button" class="mode-tab-btn" data-auth-mode="register" role="tab" aria-selected="false">Đăng ký tài khoản</button>
+        </div>
+
+        <div id="authErrorBox" class="alert-box alert-error hidden" role="alert"></div>
+        <div id="authSuccessBox" class="alert-box alert-success hidden" role="status"></div>
+
+        <!-- 1. Login Form -->
+        <form id="loginForm" class="auth-form">
+          <div class="field-group">
+            <label for="loginEmail">Email tài khoản Bệnh viện</label>
+            <input id="loginEmail" type="email" required autocomplete="email" placeholder="bacsi@medicare-ai.vn" />
+          </div>
+
+          <div class="field-group">
+            <div class="field-label-row">
+              <label for="loginPassword">Mật khẩu</label>
+              <button type="button" class="link-btn" id="openForgotBtn">Quên mật khẩu?</button>
+            </div>
+            <input id="loginPassword" type="password" required autocomplete="current-password" placeholder="Nhập mật khẩu..." />
+          </div>
+
+          <button type="submit" class="btn-primary btn-full" id="loginSubmitBtn">
+            Đăng nhập vào Bệnh viện Online &rarr;
+          </button>
+
+          <div class="demo-box">
+            <strong>Tài khoản trải nghiệm nhanh (Bấm để điền sẵn):</strong>
+            <div class="demo-row">
+              <span><strong>Bác sĩ:</strong> <code>bacsi@medicare-ai.vn</code></span>
+              <button type="button" class="link-btn" id="fillDoctorBtn">Điền Bác sĩ</button>
+            </div>
+            <div class="demo-row">
+              <span><strong>Bệnh nhân:</strong> <code>benhnhan@medicare-ai.vn</code></span>
+              <button type="button" class="link-btn" id="fillPatientBtn">Điền Bệnh nhân</button>
+            </div>
+          </div>
+        </form>
+
+        <!-- 2. Register Form -->
+        <form id="registerForm" class="auth-form hidden">
+          <div class="field-group">
+            <label for="regName">Họ và tên</label>
+            <input id="regName" type="text" required minlength="2" maxlength="120" placeholder="Ví dụ: BS. Trần Văn An hoặc Nguyễn Lan" />
+          </div>
+
+          <div class="field-group">
+            <label for="regEmail">Email</label>
+            <input id="regEmail" type="email" required autocomplete="email" placeholder="ban@example.com" />
+          </div>
+
+          <div class="field-group">
+            <label for="regRole">Vai trò trong Bệnh viện Online</label>
+            <select id="regRole">
+              <option value="patient">Bệnh nhân (Sàng lọc, lưu hồ sơ &amp; đặt lịch bác sĩ)</option>
+              <option value="doctor">Bác sĩ / Chuyên viên xét nghiệm (Xem tất cả ca &amp; ghi chẩn đoán)</option>
+            </select>
+          </div>
+
+          <div class="field-group">
+            <label for="regPassword">Mật khẩu (tối thiểu 8 ký tự)</label>
+            <input id="regPassword" type="password" required minlength="8" maxlength="128" autocomplete="new-password" placeholder="Tối thiểu 8 ký tự..." />
+          </div>
+
+          <button type="submit" class="btn-primary btn-full" id="registerSubmitBtn">
+            Tạo tài khoản &amp; Vào Bệnh viện &rarr;
+          </button>
+        </form>
+
+        <!-- 3. Forgot Password 2-Step OTP -->
+        <div id="forgotPanel" class="auth-form hidden">
+          <div class="field-label-row">
+            <strong>Khôi phục mật khẩu (OTP 6 số)</strong>
+            <button type="button" class="link-btn" id="backToLoginBtn">&larr; Quay lại</button>
+          </div>
+
+          <form id="forgotRequestForm" class="auth-form">
+            <div class="field-group">
+              <label for="forgotEmail">Email đã đăng ký</label>
+              <input id="forgotEmail" type="email" required placeholder="ban@example.com" />
+            </div>
+            <button type="submit" class="btn-secondary btn-full">Nhận mã OTP 6 số (15 phút)</button>
+          </form>
+
+          <div id="forgotOtpBox" class="demo-box hidden">
+            <div>Mã khôi phục OTP 6 số của bạn: <strong id="forgotOtpVal" style="font-family:var(--font-mono);color:var(--accent-primary);font-size:1rem">------</strong></div>
+            <button type="button" class="link-btn" id="autoFillOtpBtn" style="align-self:flex-start;padding:0">Điền tự động mã OTP</button>
+          </div>
+
+          <form id="resetPasswordForm" class="auth-form hidden">
+            <div class="field-group">
+              <label for="resetCode">Nhập mã OTP 6 số</label>
+              <input id="resetCode" type="text" required minlength="6" maxlength="6" placeholder="6 chữ số..." />
+            </div>
+            <div class="field-group">
+              <label for="resetNewPassword">Mật khẩu mới (tối thiểu 8 ký tự)</label>
+              <input id="resetNewPassword" type="password" required minlength="8" maxlength="128" placeholder="Nhập mật khẩu mới..." />
+            </div>
+            <button type="submit" class="btn-primary btn-full">Xác nhận đổi mật khẩu &rarr;</button>
+          </form>
+        </div>
+
+        <div class="or-divider">hoặc liên thông Cổng Trung Tâm</div>
+
+        <a class="btn-sso btn-full" id="ssoHubBtn" href="/auth/sso/login">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M12 2L4 5v6.09c0 5.05 3.41 9.76 8 10.91 4.59-1.15 8-5.86 8-10.91V5l-8-3z" />
+          </svg>
+          <span>Đăng nhập 1 chạm qua CoreAuth AI Hub (SSO)</span>
+        </a>
+      </section>
+    </main>
+  </div>
+
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+</body>
+</html>
