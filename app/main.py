@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import re
+import time
 from pathlib import Path
 from typing import Any
 
@@ -14,12 +15,14 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from app.hospital_auth import (
+    COREAUTH_APP_SECRET,
     COREAUTH_HUB_URL,
     DEFAULT_DOCTOR_EMAIL,
     DEFAULT_PATIENT_EMAIL,
     DOCTORS_DIRECTORY,
     SESSION_COOKIE,
     SESSION_TTL_DAYS,
+    SSO_JWT_COOKIE,
     authenticate_user,
     cancel_appointment,
     complete_password_reset,
@@ -28,16 +31,20 @@ from app.hospital_auth import (
     create_user,
     delete_screening_record,
     exchange_coreauth_ticket,
+    get_db_status,
     get_hospital_stats,
     get_user_by_session,
     init_hospital_db,
     list_appointments,
     list_screening_records,
+    log_ml_record,
     request_password_reset,
+    resolve_user_from_jwt,
     revoke_session,
     save_screening_record,
     update_record_note,
     upsert_sso_user,
+    verify_coreauth_jwt,
 )
 
 BASE_DIR = Path(__file__).resolve().parents[1]
@@ -397,8 +404,33 @@ def _set_session_cookie(response: Response, request: Request, token: str) -> Non
     )
 
 
-def require_hospital_user(medicare_session: str | None = Cookie(default=None)) -> dict[str, Any]:
+def _extract_bearer(request: Request) -> str | None:
+    auth = request.headers.get("authorization", "")
+    if auth.lower().startswith("bearer "):
+        return auth[7:].strip()
+    return None
+
+
+def _resolve_request_user(
+    request: Request,
+    medicare_session: str | None,
+    coreauth_app_access: str | None = None,
+) -> dict[str, Any] | None:
     user = get_user_by_session(medicare_session)
+    if user:
+        return user
+    jwt_tok = _extract_bearer(request) or coreauth_app_access
+    if jwt_tok:
+        return resolve_user_from_jwt(jwt_tok)
+    return None
+
+
+def require_hospital_user(
+    request: Request,
+    medicare_session: str | None = Cookie(default=None),
+    coreauth_app_access: str | None = Cookie(default=None),
+) -> dict[str, Any]:
+    user = _resolve_request_user(request, medicare_session, coreauth_app_access)
     if not user:
         raise HTTPException(status_code=401, detail="Vui lòng đăng nhập vào Bệnh viện Online để sử dụng chức năng này.")
     return user
@@ -410,7 +442,11 @@ def require_hospital_user(medicare_session: str | None = Cookie(default=None)) -
 
 
 @app.get("/", include_in_schema=False)
-def root(request: Request, medicare_session: str | None = Cookie(default=None)):
+def root(
+    request: Request,
+    medicare_session: str | None = Cookie(default=None),
+    coreauth_app_access: str | None = Cookie(default=None),
+):
     accept = request.headers.get("accept", "")
     if "application/json" in accept and "text/html" not in accept:
         return JSONResponse(
@@ -422,7 +458,7 @@ def root(request: Request, medicare_session: str | None = Cookie(default=None)):
             }
         )
 
-    user = get_user_by_session(medicare_session)
+    user = _resolve_request_user(request, medicare_session, coreauth_app_access)
     if not user:
         return RedirectResponse(url="/login", status_code=302)
 
@@ -433,8 +469,12 @@ def root(request: Request, medicare_session: str | None = Cookie(default=None)):
 
 
 @app.get("/login", response_class=HTMLResponse, include_in_schema=False)
-def login_page(medicare_session: str | None = Cookie(default=None)):
-    if get_user_by_session(medicare_session):
+def login_page(
+    request: Request,
+    medicare_session: str | None = Cookie(default=None),
+    coreauth_app_access: str | None = Cookie(default=None),
+):
+    if _resolve_request_user(request, medicare_session, coreauth_app_access):
         return RedirectResponse(url="/", status_code=302)
     html_file = STATIC_DIR / "login.html"
     return HTMLResponse(html_file.read_text(encoding="utf-8"))
@@ -442,10 +482,14 @@ def login_page(medicare_session: str | None = Cookie(default=None)):
 
 @app.get("/health", tags=["ML Core"])
 def health():
+    db_info = get_db_status()
     return {
         "status": "ok",
         "model_loaded": model is not None,
         "model_version": metadata["model_version"],
+        "database": db_info["engine"],
+        "db_host": db_info["host"],
+        "sso_enabled": bool(COREAUTH_APP_SECRET),
     }
 
 
@@ -455,8 +499,39 @@ def get_metadata():
 
 
 @app.post("/predict", response_model=PredictionResponse, tags=["ML Core"])
-def predict(payload: PredictionRequest):
+def predict(
+    payload: PredictionRequest,
+    request: Request,
+    response: Response,
+    medicare_session: str | None = Cookie(default=None),
+    coreauth_app_access: str | None = Cookie(default=None),
+):
+    t0 = time.perf_counter()
     predicted_class, predicted_label, p_mal, p_ben = _run_svm_inference(payload.features)
+    latency_ms = int((time.perf_counter() - t0) * 1000)
+
+    # Stateless RS256 JWKS verification when called with CoreAuth Bearer/Cookie JWT (0 Auth DB hit!)
+    jwt_tok = _extract_bearer(request) or coreauth_app_access
+    claims = verify_coreauth_jwt(jwt_tok) if jwt_tok else None
+    caller_uid = str(claims.get("sub")) if claims else None
+    if claims:
+        response.headers["X-CoreAuth-SSO"] = "verified"
+    elif medicare_session:
+        u = get_user_by_session(medicare_session)
+        caller_uid = u["id"] if u else None
+
+    if caller_uid:
+        log_ml_record(
+            user_id=caller_uid,
+            model_version=metadata["model_version"],
+            summary_payload={
+                "source": "predict_api",
+                "predicted_label": predicted_label,
+                "probability_malignant": round(float(p_mal), 4),
+            },
+            latency_ms=latency_ms,
+        )
+
     return PredictionResponse(
         predicted_class=predicted_class,
         predicted_label=predicted_label,
@@ -468,18 +543,21 @@ def predict(payload: PredictionRequest):
 
 
 # ---------------------------------------------------------------------------
-# Hospital Authentication + CoreAuth AI Hub SSO (Kiểu 1)
+# Hospital Authentication + CoreAuth AI Hub SSO (RS256 JWKS + Dedicated DB)
 # ---------------------------------------------------------------------------
 
 
 @app.get("/api/auth/config", tags=["Hospital Auth"])
 def auth_config():
+    db_info = get_db_status()
     return {
         "coreauth_hub_url": COREAUTH_HUB_URL,
         "doctor_demo_email": DEFAULT_DOCTOR_EMAIL,
         "patient_demo_email": DEFAULT_PATIENT_EMAIL,
         "model_version": metadata.get("model_version", "1.0.0"),
         "warning": metadata.get("warning", ""),
+        "db_engine": db_info["engine"],
+        "db_host": db_info["host"],
     }
 
 
@@ -543,16 +621,22 @@ def reset_password_api(body: ResetPasswordRequest):
 def logout_api(response: Response, medicare_session: str | None = Cookie(default=None)):
     revoke_session(medicare_session)
     response.delete_cookie(SESSION_COOKIE, path="/")
+    response.delete_cookie(SSO_JWT_COOKIE, path="/")
     return {"ok": True}
 
 
 @app.get("/api/auth/me", tags=["Hospital Auth"])
-def me_api(medicare_session: str | None = Cookie(default=None)):
-    user = get_user_by_session(medicare_session)
+def me_api(
+    request: Request,
+    medicare_session: str | None = Cookie(default=None),
+    coreauth_app_access: str | None = Cookie(default=None),
+):
+    user = _resolve_request_user(request, medicare_session, coreauth_app_access)
     return {
         "authenticated": bool(user),
         "user": user,
         "coreauth_hub_url": COREAUTH_HUB_URL,
+        "db": get_db_status(),
     }
 
 
@@ -573,10 +657,22 @@ def sso_callback(request: Request, ticket: str = Query(..., min_length=10)):
             email=email,
             full_name=str(u_info.get("full_name") or email.split("@")[0]),
             hub_role=str(u_info.get("role") or "user"),
+            sso_user_id=str(u_info.get("id") or ""),
         )
         token = create_session(user["id"], request.headers.get("user-agent", "CoreAuth SSO"), _client_ip(request))
         resp = RedirectResponse(url="/", status_code=302)
         _set_session_cookie(resp, request, token)
+        access_jwt = exchanged.get("access_token")
+        if access_jwt:
+            resp.set_cookie(
+                key=SSO_JWT_COOKIE,
+                value=access_jwt,
+                httponly=True,
+                secure=_is_https(request),
+                samesite="lax",
+                max_age=int(exchanged.get("expires_in", 900)),
+                path="/",
+            )
         return resp
     except Exception as exc:
         return RedirectResponse(url=f"/login?sso_error={str(exc)[:140]}", status_code=302)

@@ -1097,6 +1097,8 @@
         <div class="stat-row"><dt>Email</dt><dd>${escapeHtml(u.email || "--")}</dd></div>
         <div class="stat-row"><dt>Vai trò bệnh viện</dt><dd>${escapeHtml(u.role || "--")}</dd></div>
         <div class="stat-row"><dt>Nguồn xác thực</dt><dd>${escapeHtml(u.auth_provider || "local")}</dd></div>
+        <div class="stat-row"><dt>CSDL riêng DA2</dt><dd><strong>${escapeHtml(s.db_engine || "SQLite Local")}</strong> · <code>${escapeHtml(s.db_host || "--")}</code></dd></div>
+        <div class="stat-row"><dt>Xác thực API Model</dt><dd>${s.jwks_ready ? "RS256 JWKS (Stateless RAM)" : "Session Cookie"}</dd></div>
         <div class="stat-row"><dt>Cổng CoreAuth Hub</dt><dd>${escapeHtml(s.coreauth_hub_url || "--")}</dd></div>
         <div class="stat-row"><dt>Callback SSO</dt><dd><code>/auth/callback</code></dd></div>
       `;

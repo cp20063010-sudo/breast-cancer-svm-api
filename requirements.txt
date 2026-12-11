@@ -7,3 +7,7 @@ pydantic
 pandas
 jinja2
 python-multipart
+
+psycopg[binary]==3.2.9
+
+PyJWT[crypto]==2.10.1
